@@ -1,0 +1,12 @@
+# Python virtual environment (each person creates their own)
+.venv/
+
+# Python cache files
+__pycache__/
+*.pyc
+
+# Chat export (kept private)
+chat_export.txt
+
+# macOS folder settings
+.DS_Store

@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Premier League Predictor</title>
+<meta name="description" content="A beginner machine learning project that predicts Premier League results (home win, draw, away win) and compares two models with two non-AI baselines.">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fbfaf8;
+    --surface: #ffffff;
+    --text: #191919;
+    --text-2: #5c5c5c;
+    --border: #e4e1dc;
+    --accent: #1b64be;
+    --accent-soft: #e8f1fc;
+    --model: #257de0;
+    --baseline: #8a8a8a;
+    --warn-soft: #fdf1e8;
+    --warn: #b4501a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #161616;
+      --surface: #1f1f1f;
+      --text: #efefef;
+      --text-2: #a3a3a3;
+      --border: #333333;
+      --accent: #6aabf1;
+      --accent-soft: #1d2a3a;
+      --model: #338ced;
+      --baseline: #8f8f8f;
+      --warn-soft: #33241a;
+      --warn: #f18a59;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #161616;
+    --surface: #1f1f1f;
+    --text: #efefef;
+    --text-2: #a3a3a3;
+    --border: #333333;
+    --accent: #6aabf1;
+    --accent-soft: #1d2a3a;
+    --model: #338ced;
+    --baseline: #8f8f8f;
+    --warn-soft: #33241a;
+    --warn: #f18a59;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 780px; margin: 0 auto; padding: 48px 16px 80px; }
+  header { margin-bottom: 40px; }
+  .eyebrow {
+    color: var(--accent); font-size: 13px; font-weight: 600;
+    letter-spacing: .06em; text-transform: uppercase; margin: 0 0 8px;
+  }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 12px; }
+  .lede { font-size: 19px; color: var(--text-2); margin: 0; }
+  h2 {
+    font-size: 23px; margin: 48px 0 12px; padding-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+  h2 .num { color: var(--text-2); font-weight: 400; margin-right: 6px; }
+  h3 { font-size: 17px; margin: 24px 0 6px; }
+  p, ul, ol { margin: 0 0 14px; }
+  li { margin-bottom: 6px; }
+  a { color: var(--accent); }
+  code {
+    font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--accent-soft); padding: 1px 5px; border-radius: 4px;
+  }
+  nav.toc {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 18px; font-size: 15px;
+  }
+  nav.toc ol { columns: 2; column-gap: 24px; margin: 0; padding-left: 20px; }
+  nav.toc li { margin: 2px 0; }
+
+  .stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px; margin: 24px 0 8px;
+  }
+  .stat {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px;
+  }
+  .stat .value { font-size: 28px; font-weight: 700; line-height: 1.1; }
+  .stat .label { font-size: 13px; color: var(--text-2); margin-top: 4px; }
+  .stat.model .value { color: var(--model); }
+
+  .table-wrap { overflow-x: auto; margin: 16px 0; }
+  table {
+    border-collapse: collapse; width: 100%; font-size: 15px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; overflow: hidden;
+  }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+  th { font-size: 13px; color: var(--text-2); font-weight: 600; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: 0; }
+  .tag {
+    display: inline-block; font-size: 11px; font-weight: 600;
+    padding: 1px 7px; border-radius: 99px; margin-left: 6px;
+    vertical-align: 2px; color: #fff;
+  }
+  .tag.model { background: var(--model); }
+  .tag.base { background: var(--baseline); }
+
+  .io { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; margin: 16px 0; }
+  .io .box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px; font-size: 15px; height: 100%;
+  }
+  .io .box .box-title { display: block; margin-bottom: 6px; }
+  .io .box ul { margin: 0; padding-left: 18px; }
+  .io .arrow { font-size: 26px; color: var(--text-2); }
+  .io .model-box { text-align: center; background: var(--accent-soft); }
+
+  figure { margin: 20px 0; }
+  figure img {
+    width: 100%; height: auto; display: block; background: #fff;
+    border: 1px solid var(--border); border-radius: 10px; padding: 8px;
+  }
+  figcaption { font-size: 14px; color: var(--text-2); margin-top: 8px; }
+
+  .callout {
+    background: var(--warn-soft); border-left: 4px solid var(--warn);
+    border-radius: 6px; padding: 12px 16px; margin: 16px 0;
+  }
+  .callout.info { background: var(--accent-soft); border-left-color: var(--accent); }
+  pre {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px; overflow-x: auto;
+    font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  footer { margin-top: 56px; font-size: 14px; color: var(--text-2); }
+
+  @media (max-width: 600px) {
+    h1 { font-size: 28px; }
+    nav.toc ol { columns: 1; }
+    .io { grid-template-columns: 1fr; }
+    .io .arrow { transform: rotate(90deg); justify-self: center; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <p class="eyebrow">Machine learning project</p>
+  <h1>Predicting Premier League results</h1>
+  <p class="lede">Can a simple model, using only each team's past results,
+  predict whether a match ends in a home win, a draw or an away win? And
+  how does it compare with just guessing "home win", or with the
+  bookmakers?</p>
+
+  <div class="stats">
+    <div class="stat model"><div class="value">49.1%</div><div class="label">Model accuracy on the unseen 2025/26 season</div></div>
+    <div class="stat"><div class="value">42.4%</div><div class="label">"Home team always wins"</div></div>
+    <div class="stat"><div class="value">49.9%</div><div class="label">"Bookmakers' favourite wins"</div></div>
+    <div class="stat"><div class="value">0</div><div class="label">Draws predicted, although 27% of matches were draws</div></div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Contents">
+  <ol>
+    <li><a href="#problem">The problem</a></li>
+    <li><a href="#why-ml">Why machine learning fits</a></li>
+    <li><a href="#data">The data</a></li>
+    <li><a href="#io">Input and output</a></li>
+    <li><a href="#model">Model choice</a></li>
+    <li><a href="#results">Results</a></li>
+    <li><a href="#fails">Where it fails</a></li>
+    <li><a href="#limits">Limitations</a></li>
+  </ol>
+</nav>
+
+<h2 id="problem"><span class="num">1</span>The problem</h2>
+<p>Before a Premier League match, predict its result: <strong>home win</strong>,
+<strong>draw</strong> or <strong>away win</strong>. Better still, give a
+probability for each, such as "55% home win, 25% draw, 20% away win", so
+we know how confident to be.</p>
+<p>This is hard. Football has few goals, so luck plays a big part: a
+deflection or a red card can flip a result. Even professional bookmakers
+pick the right result only about half the time.</p>
+
+<h2 id="why-ml"><span class="num">2</span>Why machine learning fits</h2>
+<ul>
+  <li><strong>There's a clear pattern to learn from, but no simple rule.</strong>
+  Stronger teams and home teams win more often, but by how much, and how
+  should recent form be weighed against a whole season? A model can learn
+  those weights from thousands of past matches instead of us guessing.</li>
+  <li><strong>We have lots of labelled examples.</strong> Every past match
+  comes with its clues (each team's form beforehand) and its answer (the
+  result). That's exactly what supervised learning needs.</li>
+  <li><strong>We want probabilities, not just a pick.</strong> Classification
+  models such as logistic regression output a probability for each result.</li>
+  <li><strong>We can test it honestly.</strong> Train on older seasons, then
+  check it on a season it has never seen, and compare it with simple
+  rules that use no machine learning at all.</li>
+</ul>
+
+<h2 id="data"><span class="num">3</span>The data</h2>
+<p>Source: <a href="https://www.football-data.co.uk/englandm.php">football-data.co.uk</a>,
+which publishes a free CSV file for each Premier League season.</p>
+<ul>
+  <li><strong>Six complete seasons</strong>, 2020/21 to 2025/26:
+  380 matches each, <strong>2,280 matches</strong> in total.</li>
+  <li>Each row is one match: date, teams, final score, result, match stats
+  (shots, shots on target, corners, cards) and pre-match betting odds.</li>
+  <li>Overall, 43% of matches were home wins, 24% draws and 33% away wins.</li>
+</ul>
+<p>The match stats describe what happened <em>during</em> a match, so the
+model is never shown them for the match it's predicting. They're only used
+to measure each team's form from its earlier games. The betting odds are
+never given to the model; they're only used as a baseline to compare against.</p>
+
+<h2 id="io"><span class="num">4</span>Input and output</h2>
+<div class="io">
+  <div class="box">
+    <strong class="box-title">Input: 20 clues</strong>
+    For the home team and the away team, averaged over their
+    <em>previous</em> games only:
+    <ul>
+      <li>points per game</li>
+      <li>goals scored and conceded</li>
+      <li>shots on target for and against</li>
+    </ul>
+    each over the last <strong>5</strong> games (form) and the last
+    <strong>38</strong> games (long-term strength).
+  </div>
+  <div class="arrow" aria-hidden="true">&rarr;</div>
+  <div class="box">
+    <strong class="box-title">Output: three probabilities</strong>
+    <ul>
+      <li>Home win</li>
+      <li>Draw</li>
+      <li>Away win</li>
+    </ul>
+    They add up to 100%. The most likely one is the prediction.
+  </div>
+</div>
+<p>Home or away is built in by position: half the clues always describe the
+home team and half the away team, so the model learns home advantage by
+itself.</p>
+<p>Example from the prediction tool, using each team's latest form (May 2026):</p>
+<pre>$ .venv/bin/python predict.py "Arsenal" "Chelsea"
+
+Arsenal (home) vs Chelsea (away)
+  Arsenal win  69.0%  ############################
+  Draw         19.4%  ########
+  Chelsea win  11.6%  #####
+  Most likely: Arsenal win</pre>
+<div class="callout info"><strong>No peeking at the future.</strong> Every
+clue is built only from games played before the match. Two automatic checks
+confirm this: a worked example checked by hand, and rebuilding the clues
+with all later matches deleted, which leaves them exactly the same.</div>
+
+<h2 id="model"><span class="num">5</span>Model choice: logistic regression vs random forest</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th></th><th>Logistic regression <em>(chosen)</em></th><th>Random forest <em>(alternative)</em></th></tr></thead>
+  <tbody>
+    <tr><td>How it works</td><td>Gives each clue a weight, adds them up and turns the totals into three probabilities</td><td>300 decision trees, each a flowchart of yes/no questions; their votes are averaged</td></tr>
+    <tr><td>Accuracy (2025/26)</td><td>49.1%</td><td>49.1%</td></tr>
+    <tr><td>Log loss (lower is better)</td><td><strong>1.021</strong></td><td>1.026</td></tr>
+    <tr><td>Can it find complex patterns?</td><td>No, only straight-line relationships</td><td>Yes, combinations and thresholds</td></tr>
+    <tr><td>Easy to explain?</td><td>Yes</td><td>Harder</td></tr>
+  </tbody>
+</table>
+</div>
+<p>The two tied on accuracy. Logistic regression is the final choice because
+its probabilities are slightly better (lower log loss), it's simpler to
+explain, and it's faster to train. The random forest's extra flexibility
+didn't help: with noisy football results there aren't complex patterns
+strong enough for it to exploit.</p>
+<p><strong>How the models were trained fairly:</strong> both were trained on
+2020/21 to 2024/25 (1,814 matches) and tested once on 2025/26 (375 matches).
+Their settings were chosen by replaying past training seasons (learn from
+one season, predict the next, and so on), without ever looking at 2025/26.</p>
+
+<h2 id="results"><span class="num">6</span>Results vs the two non-AI baselines</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Approach</th><th class="n">Accuracy</th><th class="n">Correct (of 375)</th></tr></thead>
+  <tbody>
+    <tr><td>Home team always wins<span class="tag base">baseline</span></td><td class="n">42.4%</td><td class="n">159</td></tr>
+    <tr><td>Bookmakers' favourite wins<span class="tag base">baseline</span></td><td class="n">49.9%</td><td class="n">187</td></tr>
+    <tr><td>Logistic regression<span class="tag model">model</span></td><td class="n">49.1%</td><td class="n">184</td></tr>
+    <tr><td>Random forest<span class="tag model">model</span></td><td class="n">49.1%</td><td class="n">184</td></tr>
+  </tbody>
+</table>
+</div>
+<ul>
+  <li><strong>Both models clearly beat "home team always wins"</strong>, by 25
+  more correct predictions.</li>
+  <li><strong>They come within 3 matches of the bookmakers</strong>, who use far
+  more information (injuries, team news, transfers). That gap is well within
+  luck for one season, so the fair summary is "close to the bookmakers", not
+  "as good as".</li>
+</ul>
+<figure>
+  <img src="charts/1_accuracy.png" alt="Bar chart of accuracy on 2025/26: home team always wins 42.4%, bookmakers' favourite 49.9%, logistic regression 49.1%, random forest 49.1%, random guess line at 33.3%.">
+  <figcaption>Accuracy of each approach on the 2025/26 season.</figcaption>
+</figure>
+
+<h3>Why long-term strength matters</h3>
+<p>An earlier version used only 6 clues: points and goals over the last 5
+games. Adding the last-38-game clues improved both models on both scores:</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Model</th><th class="n">6 clues</th><th class="n">20 clues</th></tr></thead>
+  <tbody>
+    <tr><td>Logistic regression</td><td class="n">46.4% · log loss 1.057</td><td class="n"><strong>49.1% · 1.021</strong></td></tr>
+    <tr><td>Random forest</td><td class="n">45.6% · log loss 1.066</td><td class="n"><strong>49.1% · 1.026</strong></td></tr>
+  </tbody>
+</table>
+</div>
+<p>Five games is a small sample: a strong team can lose three in a row through
+bad luck and still be strong. Thirty-eight games evens that out. The random
+forest agrees: <strong>76% of its decisions</strong> relied on the
+last-38-game clues.</p>
+<figure>
+  <img src="charts/4_6_vs_20_clues.png" alt="Two bar charts. Accuracy: logistic regression 46.4% with 6 clues and 49.1% with 20; random forest 45.6% and 49.1%. Log loss: 1.057 to 1.021 and 1.066 to 1.026. Bookmakers 49.9% and 1.013.">
+  <figcaption>6 short-term clues vs all 20 clues, for both models.</figcaption>
+</figure>
+<figure>
+  <img src="charts/3_random_forest_clues.png" alt="Bar chart of the random forest's 20 clues. Last-38-game clues account for 76% of its decisions; the top clue is the home team's points per game over the last 38 games at 13%.">
+  <figcaption>Which clues the random forest relied on. Blue = last 38 games, orange = last 5.</figcaption>
+</figure>
+
+<h2 id="fails"><span class="num">7</span>Where it fails: draws</h2>
+<div class="callout"><strong>The model never predicted a single draw, yet 102
+of the 375 test matches (27%) were draws.</strong> Every one of them counts
+as a wrong prediction.</div>
+<p>This isn't a bug; the bookmakers did exactly the same. A draw is almost
+never the <em>single most likely</em> result. Even in a close match the
+probabilities look something like 38% home, 31% draw, 31% away, so home or
+away comes out on top. The highest draw probability the bookmakers gave all
+season was only 31%.</p>
+<p>The confusion matrices show where each approach's predictions went.
+In the "Draw" column, every approach has zeros. Real draws (middle row)
+were mostly predicted as home wins.</p>
+<figure>
+  <img src="charts/2_confusion_matrices.png" alt="Four confusion matrices for 2025/26. No approach predicts any draws. Logistic regression gets 120 of 159 home wins and 64 of 114 away wins right; random forest 124 and 60; bookmakers 128 and 59.">
+  <figcaption>Confusion matrices: rows are what happened, columns what was predicted. The diagonal is correct predictions.</figcaption>
+</figure>
+<p>On top of that, 2025/26 was an unusual season: 27% draws compared with
+22–24% in the five seasons before, which made it harder for everyone.</p>
+
+<h2 id="limits"><span class="num">8</span>Limitations</h2>
+<ul>
+  <li><strong>It only knows past results and shots.</strong> No injuries,
+  suspensions, transfers, manager changes, fixture congestion or team news,
+  which is much of what the bookmakers use.</li>
+  <li><strong>One test season is a small sample.</strong> With 375 matches,
+  accuracy can move by about ±2.5 percentage points through luck alone.
+  Testing on more seasons would give a firmer answer.</li>
+  <li><strong>Promoted teams are handled crudely.</strong> A team new to the
+  data needs 5 games before it can be predicted. A team that was in the
+  Premier League years ago (Leeds in 2025/26, for example) reuses that old
+  form, which may not describe the current squad.</li>
+  <li><strong>Form carries over between seasons</strong> without adjusting
+  for summer transfers.</li>
+  <li><strong>Predictions are frozen at May 2026.</strong> The prediction tool
+  uses each team's latest games in the data, so it knows nothing about the
+  2026/27 season so far.</li>
+  <li><strong>Accuracy isn't everything.</strong> A model that's right 49% of
+  the time isn't necessarily useful for betting; you'd also need to beat the
+  bookmakers' prices, which this model doesn't.</li>
+</ul>
+
+<footer>
+  Data: <a href="https://www.football-data.co.uk/englandm.php">football-data.co.uk</a>.
+  Code: Python with pandas, scikit-learn and matplotlib.
+  See <code>README.md</code> to reproduce every number on this page.
+</footer>
+
+</main>
+</body>
+</html>
